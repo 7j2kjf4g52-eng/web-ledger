@@ -39,7 +39,7 @@ button, input, select, textarea { touch-action: manipulation; }
 }
 
 .hero {
-    padding: 20px 20px 34px;
+    padding: 18px 20px 26px;
     background: linear-gradient(160deg, var(--brand) 0%, var(--brand-dark) 100%);
     color: #FFF;
     border-bottom-left-radius: 28px;
@@ -50,7 +50,7 @@ button, input, select, textarea { touch-action: manipulation; }
 .brand { font-size: 22px; font-weight: 700; letter-spacing: 1px; }
 .slogan { font-size: 11px; color: #BFE5DF; }
 
-.hero-stats { display: flex; align-items: flex-end; justify-content: space-between; margin-top: 22px; }
+.hero-stats { display: flex; align-items: flex-end; justify-content: space-between; margin-top: 6px; }
 .stat-block { display: flex; flex-direction: column; }
 .stat-label { font-size: 12px; color: #BFE5DF; }
 .stat-amount { margin-top: 4px; font-size: 18px; font-weight: 600; }
