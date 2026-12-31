@@ -185,6 +185,14 @@ button:active { opacity: 0.8; }
 .budget-track, .rank-track { height: 7px; margin-top: 8px; background: #EFF3F1; border-radius: 999px; overflow: hidden; }
 .budget-fill, .rank-fill { height: 100%; background: var(--brand); border-radius: 999px; }
 .budget-fill.over { background: var(--expense); }
+.budget-sub { margin-top: 6px; font-size: 11px; color: var(--muted); }
+
+.necessary-tag, .necessary-badge { display: inline-block; padding: 2px 6px; border-radius: 999px; background: #FFF0ED; color: var(--expense); font-size: 10px; line-height: 1.3; vertical-align: middle; }
+.necessary-tag { margin-left: 6px; }
+.necessary-badge { margin-left: 6px; font-weight: 400; }
+.necessary-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); cursor: pointer; }
+.necessary-check input { accent-color: var(--brand); width: 15px; height: 15px; }
+.editor-toggle-row, .sheet-toggle-row { align-items: center; }
 
 .rank-item { margin-bottom: 14px; }
 .rank-item:last-child { margin-bottom: 0; }
