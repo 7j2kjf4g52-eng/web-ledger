@@ -38,6 +38,14 @@
             .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
+    function shortDate(dateStr) {
+        const parts = String(dateStr || '').split('-');
+        if (parts.length !== 3) return String(dateStr || '');
+        const year = Number(parts[0]);
+        const currentYear = new Date().getFullYear();
+        return (year !== currentYear ? year + '年' : '') + Number(parts[1]) + '月' + Number(parts[2]) + '日';
+    }
+
     function showToast(message) {
         const el = $('toast');
         el.textContent = message;
@@ -225,7 +233,7 @@
                     '<span class="item-icon">' + escapeHtml(r.icon) + '</span>' +
                     '<div class="item-mid"><span class="item-note">' + escapeHtml(r.note || r.category) +
                     (r.necessary ? '<span class="necessary-badge">必要</span>' : '') + '</span>' +
-                    '<span class="item-cat">' + escapeHtml(r.category) + '</span></div>' +
+                    '<span class="item-cat">' + escapeHtml(r.category) + ' · ' + escapeHtml(shortDate(r.occurredAt)) + '</span></div>' +
                     '<span class="item-amount ' + (r.type === 'income' ? 'amount-income' : 'amount-expense') + '">' +
                     escapeHtml(r.sign) + '¥' + escapeHtml(r.amountText) + '</span>' +
                     '<button type="button" class="today-del" data-del-id="' + escapeHtml(r.id) + '" aria-label="删除这笔" title="删除这笔">删除</button></div>';
@@ -352,7 +360,7 @@
             if (!current || current.date !== r.occurredAt) {
                 current = {
                     date: r.occurredAt,
-                    dateLabel: dateUtil.friendlyDate(r.occurredAt) + ' · ' + dateUtil.weekdayLabel(r.occurredAt),
+                    dateLabel: shortDate(r.occurredAt),
                     expenseCent: 0, incomeCent: 0, items: []
                 };
                 groups.push(current);
@@ -405,7 +413,7 @@
                     '<span class="row-icon">' + escapeHtml(r.icon) + '</span>' +
                     '<div class="row-mid"><span class="row-note">' + escapeHtml(r.note || r.category) +
                     (r.necessary ? '<span class="necessary-badge">必要</span>' : '') + '</span>' +
-                    '<span class="row-cat">' + escapeHtml(r.category) + '</span></div>' +
+                    '<span class="row-cat">' + escapeHtml(r.category) + ' · ' + escapeHtml(shortDate(r.occurredAt)) + '</span></div>' +
                     '<span class="row-amount ' + (r.type === 'income' ? 'income-text' : 'expense-text') + '">' +
                     escapeHtml(r.sign) + '¥' + escapeHtml(r.amountText) + '</span></div>';
             }).join('');
@@ -895,7 +903,7 @@
         }).then(function () {
             setInterval(checkReminder, 60000);
             if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-                navigator.serviceWorker.register('./sw.js?v=6').catch(function () {});
+                navigator.serviceWorker.register('./sw.js?v=7').catch(function () {});
             }
         }).catch(function (err) {
             showToast(err.message || '初始化失败');

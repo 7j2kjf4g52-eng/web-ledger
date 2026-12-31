@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jidezhu-v6';
+const CACHE_NAME = 'jidezhu-v7';
 const ASSETS = [
     './',
     './index.html',
