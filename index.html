@@ -62,6 +62,7 @@
                         <span class="type-tag" id="previewType">支出</span>
                         <span class="preview-cat" id="previewCat">餐饮</span>
                         <span class="preview-date" id="previewDate">今天</span>
+                        <span class="necessary-tag hidden" id="previewNecessary">必要支出</span>
                     </div>
                     <span class="preview-amount" id="previewAmount">-¥0</span>
                 </div>
@@ -93,6 +94,10 @@
                     <div class="editor-row">
                         <span class="editor-label">备注</span>
                         <input class="editor-input" id="editNote" type="text" placeholder="写点什么方便以后回忆">
+                    </div>
+                    <div class="editor-row editor-toggle-row">
+                        <span class="editor-label">必要支出</span>
+                        <label class="necessary-check"><input type="checkbox" id="editNecessary"><span>不计入月度预算</span></label>
                     </div>
                     <div class="editor-close" id="closeEditor">收起调整</div>
                 </div>
@@ -157,6 +162,7 @@
                 <div class="budget hidden" id="budgetBox">
                     <div class="budget-head"><span id="budgetTitle"></span><span id="budgetTip"></span></div>
                     <div class="budget-track"><div class="budget-fill" id="budgetFill"></div></div>
+                    <div class="budget-sub hidden" id="budgetNecessaryTip"></div>
                 </div>
             </div>
             <div class="card section">
@@ -192,7 +198,7 @@
 
             <div class="card section">
                 <span class="section-title">月度预算</span>
-                <span class="section-desc">设个大概的数，超支时统计页会标红提醒</span>
+                <span class="section-desc">设个大概的数；学费、保险、油费等必要支出自动剔除，超支时统计页会标红提醒</span>
                 <div class="setting-row">
                     <span class="setting-label">每月支出上限</span>
                     <div class="budget-input-wrap"><input class="setting-input short" id="budgetInput" type="number" step="1" min="0" placeholder="0"><span class="unit">元</span></div>
@@ -244,6 +250,10 @@
             <div class="sheet-row sheet-row-col"><span class="sheet-label">分类</span><div class="cat-list" id="sheetCategories"></div></div>
             <div class="sheet-row"><span class="sheet-label">日期</span><input class="sheet-input" id="sheetDate" type="date"></div>
             <div class="sheet-row"><span class="sheet-label">备注</span><input class="sheet-input" id="sheetNote" type="text"></div>
+            <div class="sheet-row sheet-toggle-row">
+                <span class="sheet-label">必要支出</span>
+                <label class="necessary-check"><input type="checkbox" id="sheetNecessary"><span>不计入月度预算</span></label>
+            </div>
         </div>
         <div class="sheet-actions">
             <button class="delete-btn" id="deleteRecordBtn">删除这笔</button>
