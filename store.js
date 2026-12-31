@@ -10,6 +10,7 @@ window.JDZ = window.JDZ || {};
         lastNotifiedDate: ''
     };
     let dbPromise = null;
+    const SNAPSHOT_KEY = 'jidezhu_snapshot_v1';
 
     function openDB() {
         if (dbPromise) return dbPromise;
@@ -36,6 +37,9 @@ window.JDZ = window.JDZ || {};
             };
             request.onsuccess = function () { resolve(request.result); };
             request.onerror = function () { reject(request.error || new Error('打开本地账本失败')); };
+            request.onblocked = function () {
+                reject(new Error('账本升级被其他打开的页面占用，请关闭所有记账本页面后重试'));
+            };
         });
         return dbPromise;
     }
@@ -52,7 +56,10 @@ window.JDZ = window.JDZ || {};
                     reject(err);
                     return;
                 }
-                tx.oncomplete = function () { resolve(result && result.result !== undefined ? result.result : result); };
+                tx.oncomplete = function () {
+                    if (mode === 'readwrite') saveSnapshot();
+                    resolve(result && result.result !== undefined ? result.result : result);
+                };
                 tx.onerror = function () { reject(tx.error || new Error('本地账本操作失败')); };
                 tx.onabort = function () { reject(tx.error || new Error('本地账本操作被中断')); };
             });
@@ -70,12 +77,72 @@ window.JDZ = window.JDZ || {};
         return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
     }
 
+    function readSnapshot() {
+        try {
+            const raw = window.localStorage && window.localStorage.getItem(SNAPSHOT_KEY);
+            return raw ? JSON.parse(raw) : null;
+        } catch (e) { return null; }
+    }
+
+    function saveSnapshot() {
+        if (!window.localStorage) return Promise.resolve();
+        return Promise.all([
+            run('records', 'readonly', function (s) { return s.getAll(); }),
+            run('settings', 'readonly', function (s) { return s.get('profile'); }),
+            run('recurring', 'readonly', function (s) { return s.getAll(); })
+        ]).then(function (res) {
+            try {
+                window.localStorage.setItem(SNAPSHOT_KEY, JSON.stringify({
+                    savedAt: new Date().toISOString(),
+                    records: res[0] || [],
+                    settings: (res[1] && res[1].value) || {},
+                    recurring: res[2] || []
+                }));
+            } catch (e) {}
+        }).catch(function () {});
+    }
+
+    function restoreSnapshot(snap) {
+        if (!snap || !Array.isArray(snap.records)) return Promise.resolve(0);
+        return openDB().then(function (db) {
+            return new Promise(function (resolve, reject) {
+                const tx = db.transaction(['records', 'settings', 'recurring'], 'readwrite');
+                const records = tx.objectStore('records');
+                const settings = tx.objectStore('settings');
+                const recurring = tx.objectStore('recurring');
+                snap.records.forEach(function (r) { if (r && r.id) records.put(r); });
+                if (snap.settings) settings.put({ key: 'profile', value: Object.assign({}, DEFAULT_SETTINGS, snap.settings) });
+                if (Array.isArray(snap.recurring)) snap.recurring.forEach(function (i) { if (i && i.id) recurring.put(i); });
+                tx.oncomplete = function () { resolve(snap.records.length); };
+                tx.onerror = function () { reject(tx.error || new Error('恢复失败')); };
+            });
+        });
+    }
+
     function init() {
-        return openDB().then(function () { return true; });
+        return openDB().then(function () {
+            return getAllRecords().then(function (records) {
+                const snap = readSnapshot();
+                if (!records.length && snap && snap.records && snap.records.length) {
+                    return restoreSnapshot(snap).then(function (count) { return { restored: count }; });
+                }
+                return saveSnapshot().then(function () { return { restored: 0 }; });
+            });
+        }).catch(function (err) {
+            const snap = readSnapshot();
+            if (snap && snap.records && snap.records.length) return { restored: 0, fallback: true };
+            throw err;
+        });
     }
 
     function getAllRecords() {
-        return run('records', 'readonly', function (store) { return store.getAll(); }).then(sortRecords);
+        return run('records', 'readonly', function (store) { return store.getAll(); })
+            .then(sortRecords)
+            .catch(function (err) {
+                const snap = readSnapshot();
+                if (snap && Array.isArray(snap.records)) return sortRecords(snap.records);
+                throw err;
+            });
     }
 
     function addRecord(payload) {
@@ -126,6 +193,10 @@ window.JDZ = window.JDZ || {};
             return (list || []).sort(function (a, b) {
                 return Number(a.dayOfMonth) - Number(b.dayOfMonth) || String(a.createdAt).localeCompare(String(b.createdAt));
             });
+        }).catch(function (err) {
+            const snap = readSnapshot();
+            if (snap && Array.isArray(snap.recurring)) return snap.recurring;
+            throw err;
         });
     }
 
@@ -239,6 +310,10 @@ window.JDZ = window.JDZ || {};
     function getSettings() {
         return run('settings', 'readonly', function (store) { return store.get('profile'); }).then(function (row) {
             return Object.assign({}, DEFAULT_SETTINGS, (row && row.value) || {});
+        }).catch(function (err) {
+            const snap = readSnapshot();
+            if (snap && snap.settings) return Object.assign({}, DEFAULT_SETTINGS, snap.settings);
+            throw err;
         });
     }
 
@@ -358,6 +433,13 @@ window.JDZ = window.JDZ || {};
     JDZ.store = {
         DEFAULT_SETTINGS, init, getAllRecords, addRecord, updateRecord, removeRecord,
         getAllRecurring, addRecurring, updateRecurring, removeRecurring, generateDueRecurring,
-        getSettings, saveSettings, exportBackup, importBackup, buildCsv, downloadText
+        getSettings, saveSettings, exportBackup, importBackup, buildCsv, downloadText,
+        restoreFromSnapshot: function () {
+            const snap = readSnapshot();
+            if (!snap || !Array.isArray(snap.records) || !snap.records.length) {
+                return Promise.reject(new Error('本机自动备份里没有账目'));
+            }
+            return restoreSnapshot(snap);
+        }
     };
 })(window.JDZ);

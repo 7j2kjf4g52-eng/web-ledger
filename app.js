@@ -847,6 +847,13 @@
                 showToast('表格已下载');
             });
         });
+        $('restoreSnapshotBtn').addEventListener('click', function () {
+            if (!window.confirm('用本机自动备份覆盖当前账目？建议先导出一份备份。')) return;
+            store.restoreFromSnapshot().then(function (count) {
+                showToast('已恢复 ' + count + ' 笔账目');
+                return refreshAll();
+            }).catch(function (err) { showToast(err.message || '恢复失败'); });
+        });
 
         $('closeSheet').addEventListener('click', closeSheet);
         $('editModalMask').addEventListener('click', closeSheet);
@@ -874,7 +881,9 @@
         // 禁止双指缩放页面（配合 viewport 固定缩放）
         document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
         bindEvents();
-        store.init().then(function () {
+        store.init().then(function (result) {
+            if (result && result.restored) showToast('已从本机自动备份恢复 ' + result.restored + ' 笔账目');
+            else if (result && result.fallback) showToast('账本暂不可用，正使用本机备份显示');
             return refreshAll();
         }).then(function () {
             return store.generateDueRecurring();
@@ -886,7 +895,7 @@
         }).then(function () {
             setInterval(checkReminder, 60000);
             if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-                navigator.serviceWorker.register('./sw.js?v=5').catch(function () {});
+                navigator.serviceWorker.register('./sw.js?v=6').catch(function () {});
             }
         }).catch(function (err) {
             showToast(err.message || '初始化失败');
