@@ -8,7 +8,7 @@ window.JDZ = window.JDZ || {};
         },
         {
             name: '交通', icon: '🚕', color: '#3B82F6',
-            keywords: ['打车', '滴滴', '出租', '地铁', '公交', '高铁', '火车', '机票', '飞机', '加油', '停车', '过路费', '高速', '共享单车', '单车', '电车', '车票', '船票']
+            keywords: ['打车', '滴滴', '出租', '地铁', '公交', '高铁', '火车', '机票', '飞机', '加油', '油费', '汽油', '柴油', '车保险', '车险', '交强险', '商业险', '保险', '保费', '停车', '过路费', '高速', '共享单车', '单车', '电车', '车票', '船票']
         },
         {
             name: '购物', icon: '🛍️', color: '#A855F7',
@@ -100,8 +100,24 @@ window.JDZ = window.JDZ || {};
         return false;
     }
 
+    // 命中这些关键词的支出视为「必要支出」，默认不计入月度预算
+    const NECESSARY_KEYWORDS = [
+        '学费', '托育', '保育', '辅导班', '补习班', '择校',
+        '保险', '车险', '车保险', '交强险', '商业险', '保费',
+        '油费', '加油', '汽油', '柴油',
+        '房贷', '房租', '租金', '物业费', '水电', '电费', '水费', '燃气', '医保'
+    ];
+
+    function isNecessaryText(text) {
+        const lower = String(text || '').toLowerCase();
+        for (let i = 0; i < NECESSARY_KEYWORDS.length; i++) {
+            if (lower.indexOf(NECESSARY_KEYWORDS[i].toLowerCase()) >= 0) return true;
+        }
+        return false;
+    }
+
     JDZ.categories = {
-        EXPENSE_CATEGORIES, INCOME_CATEGORIES, INCOME_HINTS,
-        getCategories, getCategory, matchCategory, isIncomeText
+        EXPENSE_CATEGORIES, INCOME_CATEGORIES, INCOME_HINTS, NECESSARY_KEYWORDS,
+        getCategories, getCategory, matchCategory, isIncomeText, isNecessaryText
     };
 })(window.JDZ);
