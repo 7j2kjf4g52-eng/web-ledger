@@ -82,6 +82,7 @@ window.JDZ = window.JDZ || {};
             amountCent: Math.round(Number(payload.amountCent)),
             category: String(payload.category || '其他').slice(0, 20),
             note: String(payload.note || '').slice(0, 100),
+            necessary: payload.necessary === true,
             occurredAt: String(payload.occurredAt || ''),
             createdAt: now,
             updatedAt: now
@@ -158,7 +159,7 @@ window.JDZ = window.JDZ || {};
                 const records = tx.objectStore('records');
                 const settings = tx.objectStore('settings');
                 incoming.forEach(function (r) {
-                    records.put({
+                    const doc = {
                         id: String(r.id),
                         type: r.type === 'income' ? 'income' : 'expense',
                         amountCent: Math.round(Number(r.amountCent)),
@@ -167,7 +168,9 @@ window.JDZ = window.JDZ || {};
                         occurredAt: String(r.occurredAt),
                         createdAt: String(r.createdAt || new Date().toISOString()),
                         updatedAt: String(r.updatedAt || new Date().toISOString())
-                    });
+                    };
+                    if (typeof r.necessary === 'boolean') doc.necessary = r.necessary;
+                    records.put(doc);
                 });
                 if (data.settings && typeof data.settings === 'object') {
                     settings.put({ key: 'profile', value: Object.assign({}, DEFAULT_SETTINGS, data.settings) });
@@ -183,14 +186,15 @@ window.JDZ = window.JDZ || {};
     }
 
     function buildCsv(records) {
-        const lines = ['日期,收支,分类,金额(元),备注'];
+        const lines = ['日期,收支,分类,金额(元),备注,必要支出'];
         sortRecords(records).reverse().forEach(function (r) {
             lines.push([
                 escapeCell(r.occurredAt),
                 escapeCell(r.type === 'income' ? '收入' : '支出'),
                 escapeCell(r.category),
                 escapeCell((Number(r.amountCent) / 100).toFixed(2)),
-                escapeCell(r.note || '')
+                escapeCell(r.note || ''),
+                escapeCell(r.necessary ? '是' : '否')
             ].join(','));
         });
         return '\uFEFF' + lines.join('\r\n');
