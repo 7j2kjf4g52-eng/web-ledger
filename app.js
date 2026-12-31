@@ -520,11 +520,14 @@
             }
             container.innerHTML = list.map(function (item) {
                 const cat = categories.getCategory('expense', item.category);
+                const freqText = item.frequency === 'weekly'
+                    ? '每周' + ['', '一', '二', '三', '四', '五', '六', '日'][Number(item.dayOfWeek) || 1]
+                    : '每月 ' + escapeHtml(item.dayOfMonth) + ' 号';
                 return '<div class="recurring-item" data-id="' + escapeHtml(item.id) + '">' +
                     '<span class="item-icon">' + escapeHtml(cat.icon) + '</span>' +
                     '<div class="recurring-main"><span class="recurring-name">' + escapeHtml(item.note) +
                     (item.necessary ? '<span class="necessary-badge">必要</span>' : '') + '</span>' +
-                    '<span class="recurring-sub">每月 ' + escapeHtml(item.dayOfMonth) + ' 号 · ' + escapeHtml(item.category) + '</span></div>' +
+                    '<span class="recurring-sub">' + freqText + ' · ' + escapeHtml(item.category) + '</span></div>' +
                     '<span class="recurring-amount expense-text">-¥' + escapeHtml(dateUtil.formatMoney(item.amountCent)) + '</span>' +
                     '<button type="button" class="recurring-del" data-del-id="' + escapeHtml(item.id) + '">删除</button></div>';
             }).join('');
@@ -534,14 +537,20 @@
     function addRecurring() {
         const note = String($('recurringNote').value || '').trim();
         const yuan = Number($('recurringAmount').value);
+        const frequency = $('recurringFrequency').value === 'weekly' ? 'weekly' : 'monthly';
         const day = Number($('recurringDay').value);
+        const weekday = Number($('recurringWeekday').value);
         if (!note) { showToast('请填写固定支出名称'); $('recurringNote').focus(); return; }
         if (!yuan || yuan <= 0) { showToast('请填写大于 0 的金额'); $('recurringAmount').focus(); return; }
-        if (!day || day < 1 || day > 31) { showToast('日期请填 1～31 号'); $('recurringDay').focus(); return; }
+        if (frequency === 'monthly' && (!day || day < 1 || day > 31)) {
+            showToast('日期请填 1～31 号'); $('recurringDay').focus(); return;
+        }
         store.addRecurring({
             note: note,
             amountCent: Math.round(yuan * 100),
+            frequency: frequency,
             dayOfMonth: day,
+            dayOfWeek: weekday,
             category: $('recurringCategory').value || '其他',
             necessary: $('recurringNecessary').checked
         }).then(function () {
@@ -774,6 +783,11 @@
             });
         });
         $('addRecurringBtn').addEventListener('click', addRecurring);
+        $('recurringFrequency').addEventListener('change', function (e) {
+            const weekly = e.target.value === 'weekly';
+            $('recurringDay').classList.toggle('hidden', weekly);
+            $('recurringWeekday').classList.toggle('hidden', !weekly);
+        });
         $('recurringList').addEventListener('click', function (e) {
             const btn = e.target.closest('.recurring-del');
             if (!btn) return;
@@ -872,7 +886,7 @@
         }).then(function () {
             setInterval(checkReminder, 60000);
             if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-                navigator.serviceWorker.register('./sw.js?v=4').catch(function () {});
+                navigator.serviceWorker.register('./sw.js?v=5').catch(function () {});
             }
         }).catch(function (err) {
             showToast(err.message || '初始化失败');

@@ -131,7 +131,9 @@ window.JDZ = window.JDZ || {};
 
     function addRecurring(payload) {
         const now = new Date().toISOString();
+        const frequency = payload.frequency === 'weekly' ? 'weekly' : 'monthly';
         const day = Math.min(31, Math.max(1, Math.round(Number(payload.dayOfMonth))));
+        const weekday = Math.min(7, Math.max(1, Math.round(Number(payload.dayOfWeek))));
         const amountCent = Math.round(Number(payload.amountCent));
         const note = String(payload.note || '').trim().slice(0, 100);
         if (!note || !amountCent || amountCent <= 0) {
@@ -142,9 +144,12 @@ window.JDZ = window.JDZ || {};
             note: note,
             amountCent: amountCent,
             category: String(payload.category || '其他').slice(0, 20),
+            frequency: frequency,
             dayOfMonth: day,
+            dayOfWeek: weekday,
             necessary: payload.necessary === true,
             createdAt: now,
+            lastGeneratedKey: '',
             lastGeneratedMonth: ''
         };
         return run('recurring', 'readwrite', function (store) { return store.put(doc); }).then(function () { return doc; });
@@ -177,16 +182,28 @@ window.JDZ = window.JDZ || {};
         const month = String(today).slice(0, 7);
         const year = Number(month.slice(0, 4));
         const mon = Number(month.slice(5, 7));
+        const dayToday = Number(String(today).slice(8, 10));
         const lastDay = new Date(year, mon, 0).getDate();
+        const base = new Date(year, mon - 1, dayToday);
+        const monday = new Date(year, mon - 1, dayToday - ((base.getDay() + 6) % 7));
         return Promise.all([getAllRecurring(), getAllRecords()]).then(function (results) {
             const items = results[0];
             const existing = results[1];
             const created = [];
             const updates = [];
             items.forEach(function (item) {
-                if (item.lastGeneratedMonth === month) return;
-                const dueDay = Math.min(Number(item.dayOfMonth) || 1, lastDay);
-                const dueDate = month + '-' + JDZ.date.pad(dueDay);
+                let dueDate, key;
+                if (item.frequency === 'weekly') {
+                    const wd = Math.min(7, Math.max(1, Number(item.dayOfWeek) || 1));
+                    dueDate = JDZ.date.formatDate(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + wd - 1));
+                    key = dueDate;
+                } else {
+                    const dueDay = Math.min(Number(item.dayOfMonth) || 1, lastDay);
+                    dueDate = month + '-' + JDZ.date.pad(dueDay);
+                    key = month;
+                }
+                const lastKey = item.lastGeneratedKey || item.lastGeneratedMonth || '';
+                if (lastKey === key) return;
                 if (today < dueDate) return;
                 const dup = existing.some(function (r) { return r.recurringId === item.id && r.occurredAt === dueDate; })
                     || created.some(function (r) { return r.recurringId === item.id && r.occurredAt === dueDate; });
@@ -201,7 +218,7 @@ window.JDZ = window.JDZ || {};
                         recurringId: item.id
                     });
                 }
-                updates.push(item.id);
+                updates.push({ id: item.id, key: key });
             });
             let chain = Promise.resolve();
             created.forEach(function (payload) {
@@ -209,8 +226,10 @@ window.JDZ = window.JDZ || {};
             });
             return chain.then(function () {
                 let chain2 = Promise.resolve();
-                updates.forEach(function (id) {
-                    chain2 = chain2.then(function () { return updateRecurring(id, { lastGeneratedMonth: month }); });
+                updates.forEach(function (u) {
+                    chain2 = chain2.then(function () {
+                        return updateRecurring(u.id, { lastGeneratedKey: u.key, lastGeneratedMonth: u.key });
+                    });
                 });
                 return chain2.then(function () { return created.length; });
             });
@@ -284,9 +303,12 @@ window.JDZ = window.JDZ || {};
                             note: String(item.note || ''),
                             amountCent: Math.round(Number(item.amountCent)),
                             category: String(item.category || '其他'),
+                            frequency: item.frequency === 'weekly' ? 'weekly' : 'monthly',
                             dayOfMonth: Math.min(31, Math.max(1, Math.round(Number(item.dayOfMonth) || 1))),
+                            dayOfWeek: Math.min(7, Math.max(1, Math.round(Number(item.dayOfWeek) || 1))),
                             necessary: item.necessary === true,
                             createdAt: String(item.createdAt || new Date().toISOString()),
+                            lastGeneratedKey: String(item.lastGeneratedKey || item.lastGeneratedMonth || ''),
                             lastGeneratedMonth: String(item.lastGeneratedMonth || '')
                         });
                     });
