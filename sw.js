@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jidezhu-v1';
+const CACHE_NAME = 'jidezhu-v2';
 const ASSETS = [
     './',
     './index.html',
@@ -40,19 +40,16 @@ self.addEventListener('fetch', function (event) {
         return;
     }
     event.respondWith(
-        caches.match(event.request).then(function (cached) {
-            const network = fetch(event.request).then(function (response) {
-                if (response && response.status === 200) {
-                    const copy = response.clone();
-                    caches.open(CACHE_NAME).then(function (cache) {
-                        cache.put(event.request, copy);
-                    });
-                }
-                return response;
-            }).catch(function () {
-                return cached;
-            });
-            return cached || network;
+        fetch(event.request).then(function (response) {
+            if (response && response.status === 200) {
+                const copy = response.clone();
+                caches.open(CACHE_NAME).then(function (cache) {
+                    cache.put(event.request, copy);
+                });
+            }
+            return response;
+        }).catch(function () {
+            return caches.match(event.request);
         })
     );
 });
