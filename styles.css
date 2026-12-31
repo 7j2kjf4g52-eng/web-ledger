@@ -20,7 +20,11 @@ html, body {
     font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
     font-size: 14px;
     -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    touch-action: manipulation;
 }
+button, input, select, textarea { touch-action: manipulation; }
 
 .hidden { display: none !important; }
 
@@ -56,6 +60,14 @@ html, body {
 .streak-fire { font-size: 16px; }
 .streak-num { margin-top: 2px; font-size: 22px; font-weight: 700; line-height: 1.1; }
 .streak-label { font-size: 10px; color: #D7F0EC; }
+.hero-budget { margin-top: 16px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.14); }
+.hero-budget-head { display: flex; align-items: baseline; justify-content: space-between; font-size: 12px; color: #D7F0EC; }
+.hero-budget-remain { font-size: 16px; font-weight: 700; color: #FFF; }
+.hero-budget-remain.over { color: #FFD7CE; }
+.hero-budget-track { height: 5px; margin-top: 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.22); overflow: hidden; }
+.hero-budget-fill { height: 100%; background: #FFF; border-radius: 999px; }
+.hero-budget-fill.over { background: #FFB4A4; }
+.hero-budget-sub { margin-top: 5px; font-size: 10px; color: #BFE5DF; }
 
 .main { padding-top: 0; }
 .view { padding-bottom: 20px; }
@@ -92,7 +104,7 @@ html, body {
 #remindBar { cursor: pointer; }
 
 .input-wrap { display: flex; align-items: center; padding: 0 12px; background: #F5F7F6; border: 1px solid #E4EAE7; border-radius: 12px; }
-.quick-input { flex: 1; height: 50px; border: 0; outline: 0; background: transparent; font-size: 15px; color: var(--text); }
+.quick-input { flex: 1; height: 50px; border: 0; outline: 0; background: transparent; font-size: 16px; color: var(--text); }
 .quick-input::placeholder { color: #A3ABA6; font-size: 13px; }
 .clear-btn { padding: 0 6px; font-size: 22px; color: #9AA39E; cursor: pointer; }
 
@@ -112,7 +124,7 @@ html, body {
 .editor-row:last-of-type, .sheet-row:last-of-type { border-bottom: 0; }
 .editor-row-col, .sheet-row-col { flex-direction: column; align-items: stretch; padding: 8px 0; }
 .editor-label, .sheet-label { width: 64px; flex-shrink: 0; font-size: 13px; color: #6B736E; }
-.editor-input, .sheet-input { flex: 1; min-width: 0; height: 38px; border: 0; outline: 0; font-size: 14px; background: transparent; color: var(--text); }
+.editor-input, .sheet-input { flex: 1; min-width: 0; height: 38px; border: 0; outline: 0; font-size: 16px; background: transparent; color: var(--text); }
 .editor-unit, .sheet-unit { font-size: 13px; color: var(--muted); }
 .seg-group { display: flex; background: #F1F3F2; border-radius: 10px; padding: 2px; }
 .seg-item { padding: 5px 18px; font-size: 13px; color: #6B736E; border-radius: 8px; cursor: pointer; }
@@ -152,7 +164,7 @@ button:active { opacity: 0.8; }
 .arrow { padding: 4px 18px; font-size: 24px; color: var(--brand); cursor: pointer; }
 .month-text { font-size: 16px; font-weight: 700; }
 .search-wrap { display: flex; align-items: center; margin-top: 8px; padding: 0 12px; height: 38px; background: #F4F6F5; border-radius: 10px; }
-.search-input { flex: 1; border: 0; outline: 0; background: transparent; font-size: 13px; }
+.search-input { flex: 1; border: 0; outline: 0; background: transparent; font-size: 16px; }
 .search-clear { font-size: 20px; color: #9AA39E; cursor: pointer; }
 .type-tabs { display: flex; margin-top: 10px; padding: 2px; background: #F4F6F5; border-radius: 10px; }
 .type-tab { flex: 1; text-align: center; padding: 7px 0; font-size: 13px; color: #6B736E; border-radius: 8px; cursor: pointer; }
@@ -218,8 +230,8 @@ button:active { opacity: 0.8; }
 .setting-left { display: flex; flex: 1; flex-direction: column; padding-right: 12px; }
 .setting-label { font-size: 14px; font-weight: 500; }
 .setting-sub { display: block; margin-top: 3px; font-size: 11px; color: var(--muted); line-height: 1.5; }
-.time-input { border: 0; outline: 0; font-size: 14px; color: var(--brand); font-family: inherit; background: transparent; }
-.setting-input { width: 100%; margin-top: 8px; padding: 9px 12px; background: #F5F7F6; border: 0; border-radius: 8px; font-size: 13px; }
+.time-input { border: 0; outline: 0; font-size: 16px; color: var(--brand); font-family: inherit; background: transparent; }
+.setting-input { width: 100%; margin-top: 8px; padding: 9px 12px; background: #F5F7F6; border: 0; border-radius: 8px; font-size: 16px; }
 .setting-input.short { width: 110px; margin-top: 0; text-align: right; }
 .budget-input-wrap { display: flex; align-items: center; }
 .unit { margin-left: 8px; font-size: 13px; color: var(--muted); }
