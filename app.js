@@ -502,6 +502,63 @@
         $('remindEnabled').checked = Boolean(s.remindEnabled);
         $('remindTime').value = s.remindTime || '21:00';
         $('budgetInput').value = s.budgetCent ? dateUtil.formatMoney(s.budgetCent) : '';
+        renderRecurringList();
+    }
+
+    function renderRecurringList() {
+        const select = $('recurringCategory');
+        if (!select.options.length) {
+            select.innerHTML = categories.getCategories('expense').map(function (c) {
+                return '<option value="' + escapeHtml(c.name) + '">' + escapeHtml(c.icon + ' ' + c.name) + '</option>';
+            }).join('');
+        }
+        return store.getAllRecurring().then(function (list) {
+            const container = $('recurringList');
+            if (!list.length) {
+                container.innerHTML = '<div class="setting-sub">还没有固定支出，可在下方添加</div>';
+                return;
+            }
+            container.innerHTML = list.map(function (item) {
+                const cat = categories.getCategory('expense', item.category);
+                return '<div class="recurring-item" data-id="' + escapeHtml(item.id) + '">' +
+                    '<span class="item-icon">' + escapeHtml(cat.icon) + '</span>' +
+                    '<div class="recurring-main"><span class="recurring-name">' + escapeHtml(item.note) +
+                    (item.necessary ? '<span class="necessary-badge">必要</span>' : '') + '</span>' +
+                    '<span class="recurring-sub">每月 ' + escapeHtml(item.dayOfMonth) + ' 号 · ' + escapeHtml(item.category) + '</span></div>' +
+                    '<span class="recurring-amount expense-text">-¥' + escapeHtml(dateUtil.formatMoney(item.amountCent)) + '</span>' +
+                    '<button type="button" class="recurring-del" data-del-id="' + escapeHtml(item.id) + '">删除</button></div>';
+            }).join('');
+        }).catch(function (err) { showToast(err.message || '读取固定支出失败'); });
+    }
+
+    function addRecurring() {
+        const note = String($('recurringNote').value || '').trim();
+        const yuan = Number($('recurringAmount').value);
+        const day = Number($('recurringDay').value);
+        if (!note) { showToast('请填写固定支出名称'); $('recurringNote').focus(); return; }
+        if (!yuan || yuan <= 0) { showToast('请填写大于 0 的金额'); $('recurringAmount').focus(); return; }
+        if (!day || day < 1 || day > 31) { showToast('日期请填 1～31 号'); $('recurringDay').focus(); return; }
+        store.addRecurring({
+            note: note,
+            amountCent: Math.round(yuan * 100),
+            dayOfMonth: day,
+            category: $('recurringCategory').value || '其他',
+            necessary: $('recurringNecessary').checked
+        }).then(function () {
+            $('recurringNote').value = '';
+            $('recurringAmount').value = '';
+            $('recurringDay').value = '';
+            $('recurringNecessary').checked = false;
+            showToast('已添加，到日期会自动记账');
+            return renderRecurringList();
+        }).then(function () {
+            return store.generateDueRecurring();
+        }).then(function (count) {
+            if (count > 0) {
+                showToast('已自动补记 ' + count + ' 笔固定支出');
+                return refreshAll();
+            }
+        }).catch(function (err) { showToast(err.message || '添加失败'); });
     }
 
     function syncSheetFromDraft() {
@@ -710,10 +767,21 @@
                 remindTime: $('remindTime').value || '21:00'
             }).then(function (next) {
                 state.settings = next;
+                renderHero();
                 renderStats();
                 checkReminder();
                 showToast('设置已保存');
             });
+        });
+        $('addRecurringBtn').addEventListener('click', addRecurring);
+        $('recurringList').addEventListener('click', function (e) {
+            const btn = e.target.closest('.recurring-del');
+            if (!btn) return;
+            if (!window.confirm('删除这条固定支出设置？已生成的账目会保留。')) return;
+            store.removeRecurring(btn.dataset.delId).then(function () {
+                showToast('已删除固定支出');
+                return renderRecurringList();
+            }).catch(function (err) { showToast(err.message || '删除失败'); });
         });
         $('enableNotifyBtn').addEventListener('click', function () {
             if (!('Notification' in window)) { showToast('当前浏览器不支持桌面通知'); return; }
@@ -795,9 +863,16 @@
         store.init().then(function () {
             return refreshAll();
         }).then(function () {
+            return store.generateDueRecurring();
+        }).then(function (count) {
+            if (count > 0) {
+                showToast('已自动记下 ' + count + ' 笔固定支出');
+                return refreshAll();
+            }
+        }).then(function () {
             setInterval(checkReminder, 60000);
             if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-                navigator.serviceWorker.register('./sw.js?v=3').catch(function () {});
+                navigator.serviceWorker.register('./sw.js?v=4').catch(function () {});
             }
         }).catch(function (err) {
             showToast(err.message || '初始化失败');

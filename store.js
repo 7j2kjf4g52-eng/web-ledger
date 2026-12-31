@@ -2,7 +2,7 @@ window.JDZ = window.JDZ || {};
 
 (function (JDZ) {
     const DB_NAME = 'jidezhu_ledger_db';
-    const DB_VERSION = 1;
+    const DB_VERSION = 2;
     const DEFAULT_SETTINGS = {
         budgetCent: 0,
         remindEnabled: false,
@@ -28,6 +28,10 @@ window.JDZ = window.JDZ || {};
                 }
                 if (!db.objectStoreNames.contains('settings')) {
                     db.createObjectStore('settings', { keyPath: 'key' });
+                }
+                if (!db.objectStoreNames.contains('recurring')) {
+                    const store = db.createObjectStore('recurring', { keyPath: 'id' });
+                    store.createIndex('dayOfMonth', 'dayOfMonth', { unique: false });
                 }
             };
             request.onsuccess = function () { resolve(request.result); };
@@ -87,6 +91,7 @@ window.JDZ = window.JDZ || {};
             createdAt: now,
             updatedAt: now
         };
+        if (payload.recurringId) doc.recurringId = String(payload.recurringId);
         if (!doc.occurredAt || !doc.amountCent || doc.amountCent <= 0) {
             return Promise.reject(new Error('金额或日期不合法'));
         }
@@ -116,6 +121,102 @@ window.JDZ = window.JDZ || {};
         return run('records', 'readwrite', function (store) { return store.delete(id); }).then(function () { return true; });
     }
 
+    function getAllRecurring() {
+        return run('recurring', 'readonly', function (store) { return store.getAll(); }).then(function (list) {
+            return (list || []).sort(function (a, b) {
+                return Number(a.dayOfMonth) - Number(b.dayOfMonth) || String(a.createdAt).localeCompare(String(b.createdAt));
+            });
+        });
+    }
+
+    function addRecurring(payload) {
+        const now = new Date().toISOString();
+        const day = Math.min(31, Math.max(1, Math.round(Number(payload.dayOfMonth))));
+        const amountCent = Math.round(Number(payload.amountCent));
+        const note = String(payload.note || '').trim().slice(0, 100);
+        if (!note || !amountCent || amountCent <= 0) {
+            return Promise.reject(new Error('请填写固定支出名称和金额'));
+        }
+        const doc = {
+            id: makeId(),
+            note: note,
+            amountCent: amountCent,
+            category: String(payload.category || '其他').slice(0, 20),
+            dayOfMonth: day,
+            necessary: payload.necessary === true,
+            createdAt: now,
+            lastGeneratedMonth: ''
+        };
+        return run('recurring', 'readwrite', function (store) { return store.put(doc); }).then(function () { return doc; });
+    }
+
+    function updateRecurring(id, patch) {
+        return run('recurring', 'readwrite', function (store) {
+            return new Promise(function (resolve, reject) {
+                const get = store.get(id);
+                get.onsuccess = function () {
+                    const doc = get.result;
+                    if (!doc) { reject(new Error('这条固定支出已不存在')); return; }
+                    Object.keys(patch).forEach(function (key) {
+                        if (key !== 'id' && key !== 'createdAt') doc[key] = patch[key];
+                    });
+                    store.put(doc);
+                    resolve(doc);
+                };
+                get.onerror = function () { reject(get.error); };
+            });
+        });
+    }
+
+    function removeRecurring(id) {
+        return run('recurring', 'readwrite', function (store) { return store.delete(id); }).then(function () { return true; });
+    }
+
+    function generateDueRecurring(todayStr) {
+        const today = todayStr || JDZ.date.formatDate(new Date());
+        const month = String(today).slice(0, 7);
+        const year = Number(month.slice(0, 4));
+        const mon = Number(month.slice(5, 7));
+        const lastDay = new Date(year, mon, 0).getDate();
+        return Promise.all([getAllRecurring(), getAllRecords()]).then(function (results) {
+            const items = results[0];
+            const existing = results[1];
+            const created = [];
+            const updates = [];
+            items.forEach(function (item) {
+                if (item.lastGeneratedMonth === month) return;
+                const dueDay = Math.min(Number(item.dayOfMonth) || 1, lastDay);
+                const dueDate = month + '-' + JDZ.date.pad(dueDay);
+                if (today < dueDate) return;
+                const dup = existing.some(function (r) { return r.recurringId === item.id && r.occurredAt === dueDate; })
+                    || created.some(function (r) { return r.recurringId === item.id && r.occurredAt === dueDate; });
+                if (!dup) {
+                    created.push({
+                        type: 'expense',
+                        amountCent: item.amountCent,
+                        category: item.category,
+                        note: item.note,
+                        occurredAt: dueDate,
+                        necessary: Boolean(item.necessary),
+                        recurringId: item.id
+                    });
+                }
+                updates.push(item.id);
+            });
+            let chain = Promise.resolve();
+            created.forEach(function (payload) {
+                chain = chain.then(function () { return addRecord(payload); });
+            });
+            return chain.then(function () {
+                let chain2 = Promise.resolve();
+                updates.forEach(function (id) {
+                    chain2 = chain2.then(function () { return updateRecurring(id, { lastGeneratedMonth: month }); });
+                });
+                return chain2.then(function () { return created.length; });
+            });
+        });
+    }
+
     function getSettings() {
         return run('settings', 'readonly', function (store) { return store.get('profile'); }).then(function (row) {
             return Object.assign({}, DEFAULT_SETTINGS, (row && row.value) || {});
@@ -132,12 +233,13 @@ window.JDZ = window.JDZ || {};
     }
 
     function exportBackup() {
-        return Promise.all([getAllRecords(), getSettings()]).then(function (result) {
+        return Promise.all([getAllRecords(), getSettings(), getAllRecurring()]).then(function (result) {
             return {
                 app: '记得住',
-                version: 1,
+                version: 2,
                 exportedAt: new Date().toISOString(),
                 settings: result[1],
+                recurring: result[2],
                 records: result[0]
             };
         });
@@ -155,7 +257,7 @@ window.JDZ = window.JDZ || {};
         }
         return openDB().then(function (db) {
             return new Promise(function (resolve, reject) {
-                const tx = db.transaction(['records', 'settings'], 'readwrite');
+                const tx = db.transaction(['records', 'settings', 'recurring'], 'readwrite');
                 const records = tx.objectStore('records');
                 const settings = tx.objectStore('settings');
                 incoming.forEach(function (r) {
@@ -170,8 +272,25 @@ window.JDZ = window.JDZ || {};
                         updatedAt: String(r.updatedAt || new Date().toISOString())
                     };
                     if (typeof r.necessary === 'boolean') doc.necessary = r.necessary;
+                    if (r.recurringId) doc.recurringId = String(r.recurringId);
                     records.put(doc);
                 });
+                if (Array.isArray(data.recurring)) {
+                    const recurring = tx.objectStore('recurring');
+                    data.recurring.forEach(function (item) {
+                        if (!item || !item.id || !Number(item.amountCent)) return;
+                        recurring.put({
+                            id: String(item.id),
+                            note: String(item.note || ''),
+                            amountCent: Math.round(Number(item.amountCent)),
+                            category: String(item.category || '其他'),
+                            dayOfMonth: Math.min(31, Math.max(1, Math.round(Number(item.dayOfMonth) || 1))),
+                            necessary: item.necessary === true,
+                            createdAt: String(item.createdAt || new Date().toISOString()),
+                            lastGeneratedMonth: String(item.lastGeneratedMonth || '')
+                        });
+                    });
+                }
                 if (data.settings && typeof data.settings === 'object') {
                     settings.put({ key: 'profile', value: Object.assign({}, DEFAULT_SETTINGS, data.settings) });
                 }
@@ -216,6 +335,7 @@ window.JDZ = window.JDZ || {};
 
     JDZ.store = {
         DEFAULT_SETTINGS, init, getAllRecords, addRecord, updateRecord, removeRecord,
+        getAllRecurring, addRecurring, updateRecurring, removeRecurring, generateDueRecurring,
         getSettings, saveSettings, exportBackup, importBackup, buildCsv, downloadText
     };
 })(window.JDZ);
