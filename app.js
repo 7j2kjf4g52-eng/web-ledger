@@ -23,7 +23,7 @@
     };
 
     function emptyDraft() {
-        return { type: 'expense', amountText: '', category: '餐饮', note: '', occurredAt: dateUtil.formatDate(new Date()) };
+        return { type: 'expense', amountText: '', category: '餐饮', note: '', occurredAt: dateUtil.formatDate(new Date()), necessary: false };
     }
 
     function escapeHtml(value) {
@@ -42,11 +42,15 @@
 
     function decorate(record) {
         const cat = categories.getCategory(record.type, record.category);
+        const necessary = record.type === 'expense' && (
+            record.necessary === true || (record.necessary !== false && categories.isNecessaryText(record.note))
+        );
         return Object.assign({}, record, {
             icon: cat.icon,
             color: cat.color,
             sign: record.type === 'income' ? '+' : '-',
-            amountText: dateUtil.formatMoney(record.amountCent)
+            amountText: dateUtil.formatMoney(record.amountCent),
+            necessary: Boolean(necessary)
         });
     }
 
@@ -169,7 +173,8 @@
             $('todayList').innerHTML = todayList.slice(0, 3).map(function (r) {
                 return '<div class="today-item" data-id="' + escapeHtml(r.id) + '">' +
                     '<span class="item-icon">' + escapeHtml(r.icon) + '</span>' +
-                    '<div class="item-mid"><span class="item-note">' + escapeHtml(r.note || r.category) + '</span>' +
+                    '<div class="item-mid"><span class="item-note">' + escapeHtml(r.note || r.category) +
+                    (r.necessary ? '<span class="necessary-badge">必要</span>' : '') + '</span>' +
                     '<span class="item-cat">' + escapeHtml(r.category) + '</span></div>' +
                     '<span class="item-amount ' + (r.type === 'income' ? 'amount-income' : 'amount-expense') + '">' +
                     escapeHtml(r.sign) + '¥' + escapeHtml(r.amountText) + '</span>' +
@@ -185,17 +190,21 @@
         if (!hasAmount) {
             $('previewBox').classList.add('hidden');
             $('previewActions').classList.add('hidden');
+            $('previewNecessary').classList.add('hidden');
             if (!state.showEditor) $('editorBox').classList.add('hidden');
             return;
         }
         const cat = categories.getCategory(parsed.type, parsed.category);
+        const necessary = parsed.type === 'expense' && categories.isNecessaryText(parsed.note);
         state.draft = {
             type: parsed.type,
             amountText: dateUtil.formatMoney(parsed.amountCent),
             category: parsed.category,
             note: parsed.note,
-            occurredAt: parsed.occurredAt
+            occurredAt: parsed.occurredAt,
+            necessary: necessary
         };
+        $('previewNecessary').classList.toggle('hidden', !necessary);
         if (state.showEditor) {
             syncEditorFromDraft();
             return;
@@ -231,6 +240,7 @@
         $('editAmount').value = d.amountText;
         $('editDate').value = d.occurredAt || dateUtil.formatDate(new Date());
         $('editNote').value = d.note;
+        $('editNecessary').checked = Boolean(d.necessary);
         renderCategoryChips($('editCategories'), d.type, d.category, function (name) {
             state.draft.category = name;
             syncEditorFromDraft();
@@ -270,7 +280,8 @@
             amountCent: amountCent,
             category: d.category,
             note: String(d.note || '').trim() || d.category,
-            occurredAt: d.occurredAt || dateUtil.formatDate(new Date())
+            occurredAt: d.occurredAt || dateUtil.formatDate(new Date()),
+            necessary: Boolean(d.necessary)
         }).then(function () {
             $('quickInput').value = '';
             state.draft = emptyDraft();
@@ -342,7 +353,8 @@
             const body = g.items.map(function (r) {
                 return '<div class="record-row" data-id="' + escapeHtml(r.id) + '">' +
                     '<span class="row-icon">' + escapeHtml(r.icon) + '</span>' +
-                    '<div class="row-mid"><span class="row-note">' + escapeHtml(r.note || r.category) + '</span>' +
+                    '<div class="row-mid"><span class="row-note">' + escapeHtml(r.note || r.category) +
+                    (r.necessary ? '<span class="necessary-badge">必要</span>' : '') + '</span>' +
                     '<span class="row-cat">' + escapeHtml(r.category) + '</span></div>' +
                     '<span class="row-amount ' + (r.type === 'income' ? 'income-text' : 'expense-text') + '">' +
                     escapeHtml(r.sign) + '¥' + escapeHtml(r.amountText) + '</span></div>';
@@ -360,16 +372,18 @@
         const monthRecords = state.records.filter(function (r) {
             return String(r.occurredAt).indexOf(month) === 0;
         });
-        let expenseCent = 0, incomeCent = 0;
+        let expenseCent = 0, incomeCent = 0, necessaryCent = 0, necessaryCount = 0;
         const byCategory = {};
         monthRecords.forEach(function (r) {
             if (r.type === 'income') incomeCent += r.amountCent;
             else {
                 expenseCent += r.amountCent;
+                if (r.necessary) { necessaryCent += r.amountCent; necessaryCount++; }
                 const name = r.category || '其他';
                 byCategory[name] = (byCategory[name] || 0) + r.amountCent;
             }
         });
+        const budgetExpenseCent = Math.max(0, expenseCent - necessaryCent);
         $('statsExpense').textContent = '¥' + dateUtil.formatMoney(expenseCent);
         $('statsIncome').textContent = '¥' + dateUtil.formatMoney(incomeCent);
         $('statsBalance').textContent = '¥' + dateUtil.formatMoney(incomeCent - expenseCent);
@@ -378,14 +392,22 @@
         const budgetBox = $('budgetBox');
         if (budgetCent > 0) {
             budgetBox.classList.remove('hidden');
-            const over = expenseCent > budgetCent;
-            $('budgetTitle').textContent = '本月预算 ¥' + dateUtil.formatMoney(budgetCent);
+            const over = budgetExpenseCent > budgetCent;
+            $('budgetTitle').textContent = '本月预算 ¥' + dateUtil.formatMoney(budgetCent) +
+                ' · 计入 ¥' + dateUtil.formatMoney(budgetExpenseCent);
             $('budgetTip').textContent = over
-                ? '已超出 ¥' + dateUtil.formatMoney(expenseCent - budgetCent)
-                : '还剩 ¥' + dateUtil.formatMoney(budgetCent - expenseCent);
+                ? '已超出 ¥' + dateUtil.formatMoney(budgetExpenseCent - budgetCent)
+                : '还剩 ¥' + dateUtil.formatMoney(budgetCent - budgetExpenseCent);
             $('budgetTip').className = over ? 'over-text' : '';
-            $('budgetFill').style.width = Math.min(100, Math.round(expenseCent / budgetCent * 100)) + '%';
+            $('budgetFill').style.width = Math.min(100, Math.round(budgetExpenseCent / budgetCent * 100)) + '%';
             $('budgetFill').className = 'budget-fill' + (over ? ' over' : '');
+            const sub = $('budgetNecessaryTip');
+            if (necessaryCent > 0) {
+                sub.textContent = '已剔除必要支出 ¥' + dateUtil.formatMoney(necessaryCent) + '（' + necessaryCount + ' 笔）';
+                sub.classList.remove('hidden');
+            } else {
+                sub.classList.add('hidden');
+            }
         } else {
             budgetBox.classList.add('hidden');
         }
@@ -446,6 +468,7 @@
         $('sheetAmount').value = d.amountText;
         $('sheetDate').value = d.occurredAt;
         $('sheetNote').value = d.note;
+        $('sheetNecessary').checked = Boolean(d.necessary);
         renderCategoryChips($('sheetCategories'), d.type, d.category, function (name) {
             state.sheetDraft.category = name;
             syncSheetFromDraft();
@@ -461,7 +484,8 @@
             amountText: dateUtil.formatMoney(record.amountCent),
             category: record.category,
             note: record.note,
-            occurredAt: record.occurredAt
+            occurredAt: record.occurredAt,
+            necessary: Boolean(record.necessary)
         };
         syncSheetFromDraft();
         $('editModalMask').classList.remove('hidden');
@@ -484,7 +508,8 @@
             amountCent: Math.round(yuan * 100),
             category: d.category,
             note: String(d.note || '').trim() || d.category,
-            occurredAt: d.occurredAt
+            occurredAt: d.occurredAt,
+            necessary: Boolean(d.necessary)
         }).then(function () {
             closeSheet();
             showToast('已保存');
@@ -548,6 +573,7 @@
         $('editAmount').addEventListener('input', function (e) { state.draft.amountText = e.target.value; });
         $('editDate').addEventListener('change', function (e) { state.draft.occurredAt = e.target.value; });
         $('editNote').addEventListener('input', function (e) { state.draft.note = e.target.value; });
+        $('editNecessary').addEventListener('change', function (e) { state.draft.necessary = e.target.checked; });
 
         $('quickTags').innerHTML = ['早饭', '午饭', '外卖', '打车', '买菜', '咖啡', '房租', '工资']
             .map(function (t) { return '<span class="tag" data-tag="' + t + '">' + t + '</span>'; }).join('');
@@ -716,6 +742,7 @@
         $('sheetAmount').addEventListener('input', function (e) { state.sheetDraft.amountText = e.target.value; });
         $('sheetDate').addEventListener('change', function (e) { state.sheetDraft.occurredAt = e.target.value; });
         $('sheetNote').addEventListener('input', function (e) { state.sheetDraft.note = e.target.value; });
+        $('sheetNecessary').addEventListener('change', function (e) { state.sheetDraft.necessary = e.target.checked; });
     }
 
     function start() {
