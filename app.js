@@ -497,13 +497,6 @@
         $('remindEnabled').checked = Boolean(s.remindEnabled);
         $('remindTime').value = s.remindTime || '21:00';
         $('budgetInput').value = s.budgetCent ? dateUtil.formatMoney(s.budgetCent) : '';
-        const standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
-        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
-        $('installHint').textContent = standalone
-            ? '已经以独立应用方式运行，离线也能正常记账。'
-            : (isIOS
-                ? '用 Safari 打开本页 → 点底部「分享」→ 选「添加到主屏幕」，之后从桌面打开就像 App 一样。'
-                : '用浏览器菜单 → 选「添加到主屏幕 / 安装应用」，之后从桌面打开即可全屏使用，离线也能记账。');
     }
 
     function syncSheetFromDraft() {
