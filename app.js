@@ -4,7 +4,13 @@
     const dateUtil = JDZ.date;
     const parser = JDZ.parser;
     const store = JDZ.store;
-    const $ = function (id) { return document.getElementById(id); };
+    const EMPTY_EL = {
+        textContent: '', innerHTML: '', value: '', checked: false, style: {},
+        classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } },
+        addEventListener: function () {}, focus: function () {}, querySelectorAll: function () { return []; },
+        dataset: {}
+    };
+    const $ = function (id) { return document.getElementById(id) || EMPTY_EL; };
 
     const state = {
         view: 'quick',
@@ -149,8 +155,7 @@
             $('heroBudgetRemain').className = 'hero-budget-remain' + (over ? ' over' : '');
             $('heroBudgetFill').style.width = Math.min(100, Math.round(info.budgetExpenseCent / budgetCent * 100)) + '%';
             $('heroBudgetFill').className = 'hero-budget-fill' + (over ? ' over' : '');
-            $('heroBudgetSub').textContent = '预算 ¥' + dateUtil.formatMoney(budgetCent) +
-                (info.necessaryCent > 0 ? ' · 已剔除必要 ¥' + dateUtil.formatMoney(info.necessaryCent) : '');
+            $('heroBudgetSub').textContent = '预算 ¥' + dateUtil.formatMoney(budgetCent);
         } else {
             box.classList.add('hidden');
         }
@@ -792,7 +797,7 @@
         }).then(function () {
             setInterval(checkReminder, 60000);
             if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-                navigator.serviceWorker.register('./sw.js').catch(function () {});
+                navigator.serviceWorker.register('./sw.js?v=3').catch(function () {});
             }
         }).catch(function (err) {
             showToast(err.message || '初始化失败');
