@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0F766E">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="记得住">
+    <link rel="manifest" href="./manifest.json">
+    <link rel="icon" type="image/png" href="./assets/icon-192.png">
+    <link rel="apple-touch-icon" href="./assets/icon-192.png">
+    <title>记得住 · 独立记账本</title>
+    <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div class="app-shell">
+
+    <header class="hero" id="hero">
+        <div class="hero-top">
+            <span class="brand">记得住</span>
+            <span class="slogan">不绑付款软件 · 只记自己的账</span>
+        </div>
+        <div class="hero-stats">
+            <div class="stat-block">
+                <span class="stat-label" id="heroStatLabel">今日支出</span>
+                <div class="stat-amount">¥<span class="stat-number" id="heroAmount">0</span></div>
+                <span class="stat-sub" id="heroSub">今日 0 笔</span>
+            </div>
+            <div class="streak-box">
+                <span class="streak-fire">🔥</span>
+                <span class="streak-num" id="heroStreak">0</span>
+                <span class="streak-label">天连续记账</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="main">
+
+        <section class="view" id="view-quick">
+            <div class="remind-bar hidden" id="remindBar">
+                <span class="remind-icon">⏰</span>
+                <span class="remind-text" id="remindText"></span>
+                <span class="remind-go" id="remindGo">去记 →</span>
+            </div>
+
+            <div class="card quick-card">
+                <div class="card-head">
+                    <span class="section-title">一句话记一笔</span>
+                    <span class="head-hint">不用选分类，直接写</span>
+                </div>
+                <div class="input-wrap">
+                    <input id="quickInput" class="quick-input" type="text"
+                           placeholder="比如：午饭 28、昨天打车 15.5、工资 8000"
+                           autocomplete="off" enterkeyhint="done">
+                    <span class="clear-btn hidden" id="clearInput">×</span>
+                </div>
+
+                <div class="preview hidden" id="previewBox">
+                    <div class="preview-left">
+                        <span class="preview-icon" id="previewIcon">🍚</span>
+                        <span class="type-tag" id="previewType">支出</span>
+                        <span class="preview-cat" id="previewCat">餐饮</span>
+                        <span class="preview-date" id="previewDate">今天</span>
+                    </div>
+                    <span class="preview-amount" id="previewAmount">-¥0</span>
+                </div>
+                <div class="preview-actions hidden" id="previewActions">
+                    <span class="adjust-link" id="openEditor">调整分类 / 日期 / 备注</span>
+                </div>
+
+                <div class="editor hidden" id="editorBox">
+                    <div class="editor-row">
+                        <span class="editor-label">收支</span>
+                        <div class="seg-group">
+                            <div class="seg-item active" data-type="expense" id="segExpense">支出</div>
+                            <div class="seg-item" data-type="income" id="segIncome">收入</div>
+                        </div>
+                    </div>
+                    <div class="editor-row">
+                        <span class="editor-label">金额</span>
+                        <input class="editor-input" id="editAmount" type="number" step="0.01" min="0" placeholder="0.00">
+                        <span class="editor-unit">元</span>
+                    </div>
+                    <div class="editor-row editor-row-col">
+                        <span class="editor-label">分类</span>
+                        <div class="cat-list" id="editCategories"></div>
+                    </div>
+                    <div class="editor-row">
+                        <span class="editor-label">日期</span>
+                        <input class="editor-input" id="editDate" type="date">
+                    </div>
+                    <div class="editor-row">
+                        <span class="editor-label">备注</span>
+                        <input class="editor-input" id="editNote" type="text" placeholder="写点什么方便以后回忆">
+                    </div>
+                    <div class="editor-close" id="closeEditor">收起调整</div>
+                </div>
+
+                <button class="primary-btn submit-btn" id="submitBtn">记一笔</button>
+
+                <div class="quick-tags">
+                    <span class="tags-label">常记</span>
+                    <div class="tags-wrap" id="quickTags"></div>
+                </div>
+            </div>
+
+            <div class="card today-card hidden" id="todayCard">
+                <div class="card-head">
+                    <span class="section-title">今天记的</span>
+                    <span class="more-link" data-go="records">全部明细 →</span>
+                </div>
+                <div id="todayList"></div>
+            </div>
+
+            <div class="foot-note">账目只保存在这台设备的浏览器里，不读取任何付款软件账单</div>
+        </section>
+
+        <section class="view hidden" id="view-records">
+            <div class="filter-bar">
+                <div class="month-switch">
+                    <span class="arrow" id="prevMonth">‹</span>
+                    <span class="month-text" id="recordsMonthLabel"></span>
+                    <span class="arrow" id="nextMonth">›</span>
+                </div>
+                <div class="search-wrap">
+                    <input class="search-input" id="searchInput" type="search" placeholder="搜备注，如：午饭、打车">
+                    <span class="search-clear hidden" id="clearSearch">×</span>
+                </div>
+                <div class="type-tabs" id="typeTabs">
+                    <div class="type-tab active" data-type="all">全部</div>
+                    <div class="type-tab" data-type="expense">支出</div>
+                    <div class="type-tab" data-type="income">收入</div>
+                </div>
+            </div>
+            <div class="summary-bar" id="recordsSummary">
+                <div class="summary-item"><span class="sum-label">支出</span><span class="sum-val expense-text" id="sumExpense">¥0</span></div>
+                <div class="summary-item"><span class="sum-label">收入</span><span class="sum-val income-text" id="sumIncome">¥0</span></div>
+                <div class="summary-item"><span class="sum-label">结余</span><span class="sum-val" id="sumBalance">¥0</span></div>
+            </div>
+            <div id="recordsGroups"></div>
+            <div class="load-more hidden" id="loadMoreWrap"><button class="ghost-btn" id="loadMoreBtn">加载更多</button></div>
+        </section>
+
+        <section class="view hidden" id="view-stats">
+            <div class="month-bar">
+                <span class="arrow" id="statsPrevMonth">‹</span>
+                <span class="month-text" id="statsMonthLabel"></span>
+                <span class="arrow" id="statsNextMonth">›</span>
+            </div>
+            <div class="card overview">
+                <div class="overview-row">
+                    <div class="ov-item"><span class="ov-label">支出</span><span class="ov-val expense-text" id="statsExpense">¥0</span></div>
+                    <div class="ov-item"><span class="ov-label">收入</span><span class="ov-val income-text" id="statsIncome">¥0</span></div>
+                    <div class="ov-item"><span class="ov-label">结余</span><span class="ov-val" id="statsBalance">¥0</span></div>
+                </div>
+                <div class="budget hidden" id="budgetBox">
+                    <div class="budget-head"><span id="budgetTitle"></span><span id="budgetTip"></span></div>
+                    <div class="budget-track"><div class="budget-fill" id="budgetFill"></div></div>
+                </div>
+            </div>
+            <div class="card section">
+                <div class="section-head"><span class="section-title">支出分类</span><span class="section-sub" id="categoryCount"></span></div>
+                <div id="categoryRank"></div>
+            </div>
+            <div class="card section">
+                <div class="section-head"><span class="section-title">近 6 个月支出</span></div>
+                <div class="trend-chart" id="trendChart"></div>
+            </div>
+        </section>
+
+        <section class="view hidden" id="view-settings">
+            <div class="card status-card">
+                <div class="status-head"><span class="status-dot dot-ok"></span><span class="section-title">本机账本已就绪</span></div>
+                <span class="status-desc">账目保存在这台设备的浏览器里，离线可用、不依赖付款软件。换设备请用下方「导出备份」再「导入恢复」。</span>
+            </div>
+
+            <div class="card section">
+                <span class="section-title">记得住 · 每日提醒</span>
+                <span class="section-desc">到点没记账时，页面会提醒；授权后还能发系统通知</span>
+                <div class="setting-row">
+                    <div class="setting-left"><span class="setting-label">未记账提醒</span><span class="setting-sub">超过设定时间仍未记账时显示提示</span></div>
+                    <label class="switch"><input type="checkbox" id="remindEnabled"><span class="slider"></span></label>
+                </div>
+                <div class="setting-row">
+                    <span class="setting-label">提醒时间</span>
+                    <input class="time-input" id="remindTime" type="time" value="21:00">
+                </div>
+                <button class="ghost-btn action-btn" id="enableNotifyBtn">开启桌面通知提醒</button>
+                <span class="setting-sub">网页关闭后无法后台推送，每天打开一次即可自动检查</span>
+            </div>
+
+            <div class="card section">
+                <span class="section-title">月度预算</span>
+                <span class="section-desc">设个大概的数，超支时统计页会标红提醒</span>
+                <div class="setting-row">
+                    <span class="setting-label">每月支出上限</span>
+                    <div class="budget-input-wrap"><input class="setting-input short" id="budgetInput" type="number" step="1" min="0" placeholder="0"><span class="unit">元</span></div>
+                </div>
+                <button class="primary-btn action-btn" id="saveSettingsBtn">保存设置</button>
+            </div>
+
+            <div class="card section">
+                <span class="section-title">数据备份与恢复</span>
+                <span class="section-desc">建议定期导出一份存到网盘或发给自己，换手机时导入即可接着记</span>
+                <button class="ghost-btn action-btn" id="exportJsonBtn">导出完整备份（可恢复）</button>
+                <button class="ghost-btn action-btn" id="importJsonBtn">导入备份恢复</button>
+                <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+                <button class="ghost-btn action-btn" id="exportCsvBtn">导出账目表格（CSV）</button>
+            </div>
+
+            <div class="card section">
+                <span class="section-title">装到手机桌面</span>
+                <span class="section-desc" id="installHint"></span>
+            </div>
+
+            <div class="about">
+                <span>记得住 · 独立记账本</span>
+                <span>不绑定付款软件，不读取支付账单，账目只属于你自己</span>
+            </div>
+        </section>
+
+    </main>
+
+    <nav class="tabbar" id="tabbar">
+        <div class="tab active" data-go="quick"><span class="tab-icon">✏️</span><span>记一笔</span></div>
+        <div class="tab" data-go="records"><span class="tab-icon">📒</span><span>明细</span></div>
+        <div class="tab" data-go="stats"><span class="tab-icon">📊</span><span>统计</span></div>
+        <div class="tab" data-go="settings"><span class="tab-icon">⚙️</span><span>设置</span></div>
+    </nav>
+
+    <div class="modal-mask hidden" id="editModalMask"></div>
+    <div class="edit-sheet hidden" id="editSheet">
+        <div class="sheet-head"><span class="sheet-title">修改账目</span><span class="sheet-close" id="closeSheet">完成</span></div>
+        <div class="sheet-body">
+            <div class="sheet-row">
+                <span class="sheet-label">收支</span>
+                <div class="seg-group">
+                    <div class="seg-item" data-type="expense" id="sheetExpense">支出</div>
+                    <div class="seg-item" data-type="income" id="sheetIncome">收入</div>
+                </div>
+            </div>
+            <div class="sheet-row"><span class="sheet-label">金额</span><input class="sheet-input" id="sheetAmount" type="number" step="0.01" min="0"><span class="sheet-unit">元</span></div>
+            <div class="sheet-row sheet-row-col"><span class="sheet-label">分类</span><div class="cat-list" id="sheetCategories"></div></div>
+            <div class="sheet-row"><span class="sheet-label">日期</span><input class="sheet-input" id="sheetDate" type="date"></div>
+            <div class="sheet-row"><span class="sheet-label">备注</span><input class="sheet-input" id="sheetNote" type="text"></div>
+        </div>
+        <div class="sheet-actions">
+            <button class="delete-btn" id="deleteRecordBtn">删除这笔</button>
+            <button class="primary-btn save-btn" id="saveRecordBtn">保存修改</button>
+        </div>
+    </div>
+
+    <div class="toast hidden" id="toast"></div>
+</div>
+
+<script src="./categories.js"></script>
+<script src="./date.js"></script>
+<script src="./parser.js"></script>
+<script src="./store.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>
