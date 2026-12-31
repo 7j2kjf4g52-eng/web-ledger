@@ -100,6 +100,34 @@
         });
     }
 
+    function monthBudgetInfo(month) {
+        const monthRecords = state.records.filter(function (r) {
+            return String(r.occurredAt).indexOf(month) === 0;
+        });
+        let expenseCent = 0, incomeCent = 0, necessaryCent = 0;
+        monthRecords.forEach(function (r) {
+            if (r.type === 'income') incomeCent += r.amountCent;
+            else {
+                expenseCent += r.amountCent;
+                if (r.necessary) necessaryCent += r.amountCent;
+            }
+        });
+        const byCategory = {};
+        monthRecords.forEach(function (r) {
+            if (r.type !== 'expense') return;
+            const name = r.category || '其他';
+            byCategory[name] = (byCategory[name] || 0) + r.amountCent;
+        });
+        return {
+            monthRecords: monthRecords,
+            expenseCent: expenseCent,
+            incomeCent: incomeCent,
+            necessaryCent: necessaryCent,
+            budgetExpenseCent: Math.max(0, expenseCent - necessaryCent),
+            byCategory: byCategory
+        };
+    }
+
     function renderHero() {
         const today = dateUtil.formatDate(new Date());
         const todayList = state.records.filter(function (r) { return r.occurredAt === today; });
@@ -109,6 +137,23 @@
         $('heroAmount').textContent = dateUtil.formatMoney(expense);
         $('heroSub').textContent = '今日 ' + todayList.length + ' 笔';
         $('heroStreak').textContent = String(calcStreak(state.records));
+
+        const budgetCent = Number(state.settings.budgetCent) || 0;
+        const box = $('heroBudget');
+        if (budgetCent > 0) {
+            const info = monthBudgetInfo(dateUtil.formatMonth(new Date()));
+            const over = info.budgetExpenseCent > budgetCent;
+            box.classList.remove('hidden');
+            $('heroBudgetLabel').textContent = over ? '本月预算已超' : '本月预算还剩';
+            $('heroBudgetRemain').textContent = '¥' + dateUtil.formatMoney(Math.abs(budgetCent - info.budgetExpenseCent));
+            $('heroBudgetRemain').className = 'hero-budget-remain' + (over ? ' over' : '');
+            $('heroBudgetFill').style.width = Math.min(100, Math.round(info.budgetExpenseCent / budgetCent * 100)) + '%';
+            $('heroBudgetFill').className = 'hero-budget-fill' + (over ? ' over' : '');
+            $('heroBudgetSub').textContent = '预算 ¥' + dateUtil.formatMoney(budgetCent) +
+                (info.necessaryCent > 0 ? ' · 已剔除必要 ¥' + dateUtil.formatMoney(info.necessaryCent) : '');
+        } else {
+            box.classList.add('hidden');
+        }
     }
 
     function renderRemind() {
@@ -746,6 +791,8 @@
     }
 
     function start() {
+        // 禁止双指缩放页面（配合 viewport 固定缩放）
+        document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
         bindEvents();
         store.init().then(function () {
             return refreshAll();
