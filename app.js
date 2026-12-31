@@ -167,12 +167,13 @@
         } else {
             card.classList.remove('hidden');
             $('todayList').innerHTML = todayList.slice(0, 3).map(function (r) {
-                return '<div class="today-item">' +
+                return '<div class="today-item" data-id="' + escapeHtml(r.id) + '">' +
                     '<span class="item-icon">' + escapeHtml(r.icon) + '</span>' +
                     '<div class="item-mid"><span class="item-note">' + escapeHtml(r.note || r.category) + '</span>' +
                     '<span class="item-cat">' + escapeHtml(r.category) + '</span></div>' +
                     '<span class="item-amount ' + (r.type === 'income' ? 'amount-income' : 'amount-expense') + '">' +
-                    escapeHtml(r.sign) + '¥' + escapeHtml(r.amountText) + '</span></div>';
+                    escapeHtml(r.sign) + '¥' + escapeHtml(r.amountText) + '</span>' +
+                    '<button type="button" class="today-del" data-del-id="' + escapeHtml(r.id) + '" aria-label="删除这笔" title="删除这笔">删除</button></div>';
             }).join('');
         }
     }
@@ -491,14 +492,19 @@
         }).catch(function (err) { showToast(err.message || '保存失败'); });
     }
 
-    function deleteSheet() {
-        if (!state.sheetId) return;
+    function deleteRecordById(id) {
+        if (!id) return;
         if (!window.confirm('删除这笔账？删除后无法恢复。')) return;
-        store.removeRecord(state.sheetId).then(function () {
-            closeSheet();
+        store.removeRecord(id).then(function () {
+            if (state.sheetId === id) closeSheet();
             showToast('已删除');
             return refreshAll();
         }).catch(function (err) { showToast(err.message || '删除失败'); });
+    }
+
+    function deleteSheet() {
+        if (!state.sheetId) return;
+        deleteRecordById(state.sheetId);
     }
 
     function bindEvents() {
@@ -520,6 +526,12 @@
         $('submitBtn').addEventListener('click', submitQuick);
         $('openEditor').addEventListener('click', openQuickEditor);
         $('closeEditor').addEventListener('click', closeQuickEditor);
+        $('todayList').addEventListener('click', function (e) {
+            const delBtn = e.target.closest('.today-del');
+            if (delBtn) { deleteRecordById(delBtn.dataset.delId); return; }
+            const row = e.target.closest('.today-item');
+            if (row) openSheet(row.dataset.id);
+        });
 
         $('segExpense').addEventListener('click', function () {
             state.draft.type = 'expense';
